@@ -1,0 +1,22 @@
+# Secrets
+.env
+.env.*
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment and editor
+.vscode/
+.idea/
+
+# Docker
+*.log
+!.env.example

@@ -1,0 +1,72 @@
+[
+    {
+        "timestamp": "2026-12-05T12:55:14.457145+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 8,
+        "clarity": 9,
+        "overall_score": 9.0,
+        "feedback": "The answer accurately addresses the question and is clear, but it could include more detail about the types of services (IaaS, PaaS, SaaS) and benefits to fully satisfy completeness."
+    },
+    {
+        "timestamp": "2026-12-05T12:55:15.324964+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 8,
+        "clarity": 9,
+        "overall_score": 9.0,
+        "feedback": "The answer accurately addresses the question and is clear, but it could include more detail about the types of services (IaaS, PaaS, SaaS) and benefits to fully satisfy completeness."
+    },
+    {
+        "timestamp": "2026-12-05T12:55:37.789026+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 8,
+        "clarity": 9,
+        "overall_score": 9.0,
+        "feedback": "The answer accurately addresses the question and is clear, but it could include more detail about the types of services (IaaS, PaaS, SaaS) and benefits to fully satisfy completeness."
+    },
+    {
+        "timestamp": "2026-12-05T12:55:39.014137+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 8,
+        "clarity": 9,
+        "overall_score": 9.0,
+        "feedback": "The answer accurately addresses the question and is clear, but it could include more detail about the types of services (IaaS, PaaS, SaaS) and benefits to fully satisfy completeness."
+    },
+    {
+        "timestamp": "2026-12-05T12:56:26.256004+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 8,
+        "clarity": 9,
+        "overall_score": 9.0,
+        "feedback": "The answer accurately addresses the question and is clear, but it could include more detail about the types of services (IaaS, PaaS, SaaS) and benefits to fully satisfy completeness."
+    },
+    {
+        "timestamp": "2026-12-05T12:56:27.442487+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 7,
+        "clarity": 9,
+        "overall_score": 8.67,
+        "feedback": "The answer correctly identifies the core concept of cloud computing and is clear and concise. However, it could be more complete by mentioning key characteristics such as on-demand self-service, broad network access, resource pooling, rapid elasticity, and measured service, as well as common service models (IaaS, PaaS, SaaS) and deployment models (public, private, hybrid)."
+    },
+    {
+        "timestamp": "2026-12-05T12:58:42.966509+00:00",
+        "question": "What is cloud computing?",
+        "answer": "\n    Cloud computing is the delivery of computing services\n    such as servers, storage, databases and software\n    over the internet. It allows users to access resources\n    without owning physical infrastructure.\n    ",
+        "relevance": 10,
+        "completeness": 8,
+        "clarity": 9,
+        "overall_score": 9.0,
+        "feedback": "The answer accurately addresses the question and is clear, but it could include more detail about the types of services (IaaS, PaaS, SaaS) and benefits to fully satisfy completeness."
+    }
+]
