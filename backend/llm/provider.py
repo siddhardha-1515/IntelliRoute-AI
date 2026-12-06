@@ -2,6 +2,7 @@
 import os
 import time
 import httpx
+
 from dotenv import load_dotenv
 
 from backend.router.decision import (
@@ -10,7 +11,10 @@ from backend.router.decision import (
     STRONG_MODEL
 )
 
-from backend.app.logger import initialize_database, log_request
+from backend.app.logger import (
+    initialize_database,
+    log_request
+)
 
 from backend.app.cache import (
     get_cached_response,
@@ -18,13 +22,31 @@ from backend.app.cache import (
     record_cache_hit
 )
 
+from backend.agents.agent import run_agent
+
+
 load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+GROQ_API_URL = (
+    "https://api.groq.com/openai/v1/chat/completions"
+)
+
+OLLAMA_API_URL = (
+    "http://localhost:11434/v1/chat/completions"
+)
+
+OLLAMA_MODEL = os.getenv(
+    "OLLAMA_MODEL",
+    "llama3.2:3b"
+)
 
 
-# Groq pricing in USD per 1 million tokens
+# --------------------------------------------------
+# MODEL PRICING
+# --------------------------------------------------
+
 MODEL_PRICING = {
     FAST_MODEL: {
         "input": 0.075,
@@ -37,6 +59,10 @@ MODEL_PRICING = {
 }
 
 
+# --------------------------------------------------
+# COST CALCULATION
+# --------------------------------------------------
+
 def calculate_cost(model, usage):
 
     pricing = MODEL_PRICING.get(model)
@@ -44,8 +70,13 @@ def calculate_cost(model, usage):
     if pricing is None:
         return 0.0
 
-    input_tokens = usage.get("prompt_tokens", 0)
-    output_tokens = usage.get("completion_tokens", 0)
+    input_tokens = usage.get(
+        "prompt_tokens", 0
+    )
+
+    output_tokens = usage.get(
+        "completion_tokens", 0
+    )
 
     input_cost = (
         input_tokens * pricing["input"] / 1_000_000
@@ -55,48 +86,66 @@ def calculate_cost(model, usage):
         output_tokens * pricing["output"] / 1_000_000
     )
 
-    return round(input_cost + output_cost, 10)
+    return round(
+        input_cost + output_cost,
+        10
+    )
 
 
-async def call_model(prompt: str, model: str):
+# --------------------------------------------------
+# PROVIDER SELECTION
+# --------------------------------------------------
 
-    headers = {
-        "Authorization": f"Bearer {GROQ_API_KEY}",
-        "Content-Type": "application/json"
-    }
+async def call_model(
+    prompt,
+    model,
+    provider
+):
 
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "user", "content": prompt}
-        ],
-        "temperature": 0.7,
-        "max_tokens": 500
-    }
+    if provider == "ollama":
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+        api_url = OLLAMA_API_URL
+        api_key = "ollama"
+        selected_model = OLLAMA_MODEL
 
-        response = await client.post(
-            GROQ_API_URL,
-            headers=headers,
-            json=payload
-        )
+    elif provider == "groq":
 
-        response.raise_for_status()
+        if not GROQ_API_KEY:
+            raise ValueError(
+                "GROQ_API_KEY is missing from .env"
+            )
 
-        return response.json()
+        api_url = GROQ_API_URL
+        api_key = GROQ_API_KEY
+        selected_model = model
 
+    else:
 
-async def generate_response(prompt: str):
-
-    if not GROQ_API_KEY:
         raise ValueError(
-            "GROQ_API_KEY is missing. Check your .env file."
+            f"Unknown AI provider: {provider}"
         )
+
+    # Calculator and database tools enabled for both providers.
+    # Web search enabled only for Groq.
+
+    return await run_agent(
+        prompt=prompt,
+        model=selected_model,
+        api_key=api_key,
+        api_url=api_url,
+        enable_tools=True
+    )
+
+
+# --------------------------------------------------
+# MAIN RESPONSE GENERATOR
+# --------------------------------------------------
+
+async def generate_response(prompt):
 
     initialize_database()
 
-    # 1. Check response cache
+    # Check response cache.
     try:
 
         cached_result = get_cached_response(prompt)
@@ -108,68 +157,133 @@ async def generate_response(prompt: str):
             try:
                 record_cache_hit()
             except Exception as error:
-                print(f"Cache statistics warning: {error}")
+                print(
+                    f"Cache statistics warning: {error}"
+                )
 
             return cached_result
 
     except Exception as error:
-        print(f"Cache read warning: {error}")
 
-    # 2. Select model
+        print(
+            f"Cache read warning: {error}"
+        )
+
+    # Select model route.
     routing = choose_model(prompt)
 
-    selected_model = routing["model"]
+    if routing["route"] == "fast":
+
+        selected_provider = "ollama"
+        primary_model = OLLAMA_MODEL
+
+    else:
+
+        selected_provider = "groq"
+        primary_model = STRONG_MODEL
 
     start_time = time.perf_counter()
 
-    # 3. Call selected model with fallback
+    fallback_used = False
+    actual_provider = selected_provider
+
+    # Primary request.
     try:
 
-        result = await call_model(prompt, selected_model)
-
-        fallback_used = False
-        actual_model = selected_model
-
-    except (httpx.HTTPStatusError, httpx.RequestError) as first_error:
-
-        fallback_model = (
-            FAST_MODEL
-            if selected_model == STRONG_MODEL
-            else STRONG_MODEL
+        result = await call_model(
+            prompt,
+            primary_model,
+            selected_provider
         )
+
+        actual_model = result.get(
+            "model",
+            primary_model
+        )
+
+    except (
+        httpx.HTTPError,
+        ValueError,
+        RuntimeError
+    ) as first_error:
+
+        print(
+            f"{selected_provider} failed: {first_error}"
+        )
+
+        fallback_used = True
+
+        if selected_provider == "ollama":
+
+            actual_provider = "groq"
+            fallback_model = FAST_MODEL
+
+        else:
+
+            actual_provider = "ollama"
+            fallback_model = OLLAMA_MODEL
 
         try:
 
-            result = await call_model(prompt, fallback_model)
+            result = await call_model(
+                prompt,
+                fallback_model,
+                actual_provider
+            )
 
-            fallback_used = True
-            actual_model = fallback_model
+            actual_model = result.get(
+                "model",
+                fallback_model
+            )
 
-        except (httpx.HTTPStatusError, httpx.RequestError):
+        except Exception:
             raise first_error
 
-    latency = time.perf_counter() - start_time
+    # Calculate latency.
+    latency = (
+        time.perf_counter() - start_time
+    )
 
-    usage = result.get("usage", {})
+    usage = result.get(
+        "usage",
+        {}
+    )
 
-    # 4. Calculate estimated API cost
-    cost_usd = calculate_cost(actual_model, usage)
+    answer = result.get(
+        "response",
+        ""
+    )
 
-    # 5. Prepare response
+    if not answer:
+        raise RuntimeError(
+            "AI provider returned an empty response."
+        )
+
+    cost_usd = calculate_cost(
+        actual_model,
+        usage
+    )
+
     response_data = {
-        "response": result["choices"][0]["message"]["content"],
-        "model": result.get("model", actual_model),
-        "requested_model": selected_model,
+        "response": answer,
+        "model": actual_model,
+        "provider": actual_provider,
+        "requested_model": primary_model,
+        "requested_provider": selected_provider,
         "route": routing["route"],
         "routing_reason": routing["reason"],
         "fallback_used": fallback_used,
         "cache_hit": False,
         "latency_seconds": round(latency, 3),
         "usage": usage,
-        "estimated_cost_usd": cost_usd
+        "estimated_cost_usd": cost_usd,
+        "tools_used": result.get(
+            "tools_used",
+            []
+        )
     }
 
-    # 6. Save request metrics
+    # Database logging.
     try:
 
         log_request(
@@ -182,13 +296,23 @@ async def generate_response(prompt: str):
         )
 
     except Exception as error:
-        print(f"Logging warning: {error}")
 
-    # 7. Save response in cache
+        print(
+            f"Logging warning: {error}"
+        )
+
+    # Response caching.
     try:
-        save_cached_response(prompt, response_data)
+
+        save_cached_response(
+            prompt,
+            response_data
+        )
 
     except Exception as error:
-        print(f"Cache write warning: {error}")
+
+        print(
+            f"Cache write warning: {error}"
+        )
 
     return response_data

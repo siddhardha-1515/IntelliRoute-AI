@@ -1,9 +1,7 @@
 fastapi
-uvicorn[standard]
-httpx
+uvicorn
 python-dotenv
 sqlalchemy
 pydantic
+httpx
 streamlit
-pandas
-pytest

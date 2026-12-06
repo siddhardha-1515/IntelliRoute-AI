@@ -15,9 +15,7 @@ st.set_page_config(
 )
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-
 DB_PATH = BASE_DIR / "intelliroute.db"
-
 EVALUATIONS_DIR = BASE_DIR / "backend" / "evaluations"
 
 ROUTING_RESULTS_FILE = EVALUATIONS_DIR / "evaluation_results.json"
@@ -89,6 +87,41 @@ def get_database_data():
         return [], 0, 0
 
 
+def get_tool_execution_data():
+
+    if not DB_PATH.exists():
+        return []
+
+    try:
+        with sqlite3.connect(DB_PATH) as connection:
+
+            connection.row_factory = sqlite3.Row
+            cursor = connection.cursor()
+
+            cursor.execute("""
+                SELECT name FROM sqlite_master
+                WHERE type='table'
+                AND name='tool_execution_logs'
+            """)
+
+            if not cursor.fetchone():
+                return []
+
+            cursor.execute("""
+                SELECT *
+                FROM tool_execution_logs
+                ORDER BY id DESC
+            """)
+
+            return [
+                dict(row) for row in cursor.fetchall()
+            ]
+
+    except sqlite3.Error as error:
+        st.error(f"Tool execution database error: {error}")
+        return []
+
+
 def load_json_file(file_path):
 
     if not file_path.exists():
@@ -107,6 +140,26 @@ def average(values):
     return sum(values) / len(values) if values else None
 
 
+def find_test_list(data):
+
+    if isinstance(data, list):
+        return data
+
+    if isinstance(data, dict):
+
+        for key in [
+            "results",
+            "test_results",
+            "tests",
+            "evaluations"
+        ]:
+
+            if isinstance(data.get(key), list):
+                return data[key]
+
+    return []
+
+
 # ==========================================
 # HEADER
 # ==========================================
@@ -117,7 +170,8 @@ st.subheader("LLMOps Monitoring Dashboard")
 
 st.write(
     "Monitor API performance, model routing, caching, "
-    "LLM costs, evaluation results and model quality."
+    "LLM costs, evaluation results, agent executions "
+    "and model quality."
 )
 
 st.divider()
@@ -128,6 +182,8 @@ st.divider()
 # ==========================================
 
 requests, cache_entries, cache_hits = get_database_data()
+
+tool_executions = get_tool_execution_data()
 
 total_requests = len(requests)
 
@@ -370,27 +426,6 @@ st.header("🧪 Agent Evaluation Report")
 
 routing_data = load_json_file(ROUTING_RESULTS_FILE)
 
-
-def find_test_list(data):
-
-    if isinstance(data, list):
-        return data
-
-    if isinstance(data, dict):
-
-        for key in [
-            "results",
-            "test_results",
-            "tests",
-            "evaluations"
-        ]:
-
-            if isinstance(data.get(key), list):
-                return data[key]
-
-    return []
-
-
 if routing_data is not None:
 
     test_results = find_test_list(routing_data)
@@ -422,8 +457,6 @@ if routing_data is not None:
             if total_tests else 0
         )
 
-        # Evaluation summary
-
         eval_col1, eval_col2, eval_col3, eval_col4 = (
             st.columns(4)
         )
@@ -438,8 +471,6 @@ if routing_data is not None:
         )
 
         st.subheader("Evaluation Test Results")
-
-        # Expandable test rows, matching Recent API Requests
 
         for index, item in enumerate(test_results, start=1):
 
@@ -858,6 +889,146 @@ else:
     st.info(
         "No model comparison results found. "
         "Run the model comparison evaluation first."
+    )
+
+
+# ==========================================
+# 9. AGENT EXECUTION MONITORING
+# ==========================================
+
+st.divider()
+
+st.header("🤖 Agent Execution Monitoring")
+
+st.write(
+    "Monitor AI agent tool calls, execution status, "
+    "errors and execution time."
+)
+
+if tool_executions:
+
+    total_tool_executions = len(tool_executions)
+
+    successful_executions = sum(
+        1 for item in tool_executions
+        if item.get("status") == "success"
+    )
+
+    failed_executions = sum(
+        1 for item in tool_executions
+        if item.get("status") == "failed"
+    )
+
+    average_tool_latency = average([
+        item.get("latency_seconds") or 0
+        for item in tool_executions
+    ])
+
+    success_rate = (
+        successful_executions / total_tool_executions * 100
+    )
+
+    # Summary metrics
+
+    st.subheader("📊 Agent Execution Statistics")
+
+    agent_col1, agent_col2, agent_col3, agent_col4 = (
+        st.columns(4)
+    )
+
+    agent_col1.metric(
+        "Total Tool Executions",
+        total_tool_executions
+    )
+
+    agent_col2.metric(
+        "Successful Executions",
+        successful_executions
+    )
+
+    agent_col3.metric(
+        "Failed Executions",
+        failed_executions
+    )
+
+    agent_col4.metric(
+        "Success Rate",
+        f"{success_rate:.1f}%"
+    )
+
+    st.metric(
+        "Average Tool Execution Time",
+        f"{average_tool_latency:.6f} sec"
+        if average_tool_latency is not None else "N/A"
+    )
+
+    # Tool usage summary
+
+    st.subheader("🛠️ Tool Usage Summary")
+
+    tool_counts = {}
+
+    for item in tool_executions:
+
+        tool_name = item.get("tool_name", "Unknown")
+
+        tool_counts[tool_name] = (
+            tool_counts.get(tool_name, 0) + 1
+        )
+
+    if tool_counts:
+
+        for tool_name, count in sorted(
+            tool_counts.items(),
+            key=lambda item: item[1],
+            reverse=True
+        ):
+
+            st.write(f"**{tool_name}:** {count} executions")
+
+    # Recent executions
+
+    st.subheader("📝 Recent Agent Tool Executions")
+
+    for item in tool_executions[:20]:
+
+        execution_id = item.get("id", "Unknown")
+        tool_name = item.get("tool_name", "Unknown")
+        status = item.get("status", "Unknown")
+        latency = item.get("latency_seconds") or 0
+        timestamp = item.get("timestamp", "Not available")
+        error = item.get("error")
+
+        if status == "success":
+            status_icon = "✅"
+        else:
+            status_icon = "❌"
+
+        with st.expander(
+            f"{status_icon} {tool_name} - {status.upper()} "
+            f"- {latency:.6f} sec"
+        ):
+
+            st.write("**Execution ID:**", execution_id)
+            st.write("**Tool Name:**", tool_name)
+            st.write("**Status:**", status.upper())
+
+            st.write(
+                "**Execution Time:**",
+                f"{latency:.6f} seconds"
+            )
+
+            st.write("**Timestamp:**", timestamp)
+
+            if error:
+                st.error(f"Execution error: {error}")
+
+else:
+
+    st.info(
+        "No agent tool executions recorded yet. "
+        "Send a request that uses a tool, such as a calculation, "
+        "to populate this section."
     )
 
 

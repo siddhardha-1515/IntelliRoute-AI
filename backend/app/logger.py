@@ -24,7 +24,6 @@ def initialize_database():
             )
         """)
 
-        # Add cost column to an existing database if needed
         columns = [
             row[1]
             for row in connection.execute(
@@ -38,6 +37,17 @@ def initialize_database():
                 ADD COLUMN cost_usd REAL DEFAULT 0
             """)
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS tool_execution_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                status TEXT NOT NULL,
+                latency_seconds REAL NOT NULL,
+                error TEXT
+            )
+        """)
+
 
 def log_request(
     model,
@@ -47,7 +57,6 @@ def log_request(
     latency_seconds,
     cost_usd=0
 ):
-
     with sqlite3.connect(DB_PATH) as connection:
 
         connection.execute("""
@@ -73,4 +82,32 @@ def log_request(
             usage.get("total_tokens", 0),
             latency_seconds,
             cost_usd
+        ))
+
+
+def log_tool_execution(
+    tool_name,
+    status,
+    latency_seconds,
+    error=None
+):
+    """Store individual AI agent tool execution details."""
+
+    with sqlite3.connect(DB_PATH) as connection:
+
+        connection.execute("""
+            INSERT INTO tool_execution_logs (
+                timestamp,
+                tool_name,
+                status,
+                latency_seconds,
+                error
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            datetime.now(timezone.utc).isoformat(),
+            tool_name,
+            status,
+            latency_seconds,
+            error
         ))
